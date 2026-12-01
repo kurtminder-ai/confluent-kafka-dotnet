@@ -15,12 +15,33 @@
 // Refer to LICENSE for more information.
 
 using Xunit;
+using Confluent.Kafka.Impl;
 
 
 namespace Confluent.Kafka.UnitTests
 {
     public class LibraryTests
     {
+        [Theory]
+        [InlineData("ID=alpine", true)]
+        [InlineData("ID=\"ALPINE\"", true)]
+        [InlineData("ID=derived\nID_LIKE=\"alpine\"", true)]
+        [InlineData("ID_LIKE='alpine'\nID=derived", true)]
+        [InlineData("ID=derived\nID_LIKE=alpine", true)]
+        [InlineData("ID=derived\nID_LIKE=\"linux ALPINE other\"", true)]
+        [InlineData("ID=derived\nID_LIKE=\"  alpine  \"", true)]
+        [InlineData("ID=debian\nID_LIKE=\"debian ubuntu\"", false)]
+        [InlineData("ID=derived\nID_LIKE=\"not-alpine alpine-like\"", false)]
+        [InlineData("ID=derived\nID_LIKE=\"\"", false)]
+        [InlineData("ID=debian", false)]
+        [InlineData("", false)]
+        public void AlpineDetection(string osRelease, bool expected)
+        {
+            var distroInfo = PlatformApis.LoadDistroInfo(osRelease.Split('\n'));
+
+            Assert.Equal(expected, distroInfo.IsAlpine);
+        }
+
         [Fact]
         public void Version()
         {

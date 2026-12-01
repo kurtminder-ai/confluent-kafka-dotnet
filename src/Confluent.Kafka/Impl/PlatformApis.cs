@@ -24,28 +24,32 @@ namespace Confluent.Kafka.Impl
             return PlatformApis.GetDistroVersionId() ?? string.Empty;
         }
 
+        public static bool IsAlpine() => PlatformApis._distroInfo.Value?.IsAlpine ?? false;
+
         private static string GetDistroId() => PlatformApis._distroInfo.Value?.Id;
         private static string GetDistroVersionId() => PlatformApis._distroInfo.Value?.VersionId;
 
         private static DistroInfo LoadDistroInfo()
         {
-            DistroInfo distroInfo = (DistroInfo)null;
-            if (File.Exists("/etc/os-release"))
+            return File.Exists("/etc/os-release")
+                ? LoadDistroInfo(File.ReadAllLines("/etc/os-release"))
+                : null;
+        }
+
+        internal static DistroInfo LoadDistroInfo(string[] lines)
+        {
+            var distroInfo = new DistroInfo();
+            foreach (string str in lines)
             {
-                string[] strArray = File.ReadAllLines("/etc/os-release");
-                distroInfo = new DistroInfo();
-                foreach (string str in strArray)
-                {
-                    if (str.StartsWith("ID=", StringComparison.Ordinal))
-                        distroInfo.Id = str.Substring(3).Trim('"', '\'');
-                    else if (str.StartsWith("VERSION_ID=", StringComparison.Ordinal))
-                        distroInfo.VersionId = str.Substring(11).Trim('"', '\'');
-                }
+                if (str.StartsWith("ID=", StringComparison.Ordinal))
+                    distroInfo.Id = str.Substring(3).Trim('"', '\'');
+                else if (str.StartsWith("ID_LIKE=", StringComparison.Ordinal))
+                    distroInfo.IdLike = str.Substring(8).Trim('"', '\'');
+                else if (str.StartsWith("VERSION_ID=", StringComparison.Ordinal))
+                    distroInfo.VersionId = str.Substring(11).Trim('"', '\'');
             }
 
-            if (distroInfo != null)
-                distroInfo = NormalizeDistroInfo(distroInfo);
-            return distroInfo;
+            return NormalizeDistroInfo(distroInfo);
         }
 
         private static DistroInfo NormalizeDistroInfo(
@@ -60,10 +64,16 @@ namespace Confluent.Kafka.Impl
             return distroInfo;
         }
 
-        class DistroInfo
+        internal class DistroInfo
         {
             public string Id;
+            public string IdLike;
             public string VersionId;
+
+            public bool IsAlpine =>
+                string.Equals(Id, "alpine", StringComparison.OrdinalIgnoreCase) ||
+                (IdLike != null && Array.Exists(IdLike.Split(' '),
+                    id => id.Equals("alpine", StringComparison.OrdinalIgnoreCase)));
         }
     }
 }

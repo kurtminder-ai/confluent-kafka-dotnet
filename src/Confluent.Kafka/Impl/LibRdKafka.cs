@@ -732,8 +732,7 @@ namespace Confluent.Kafka.Impl
             {
                 var delegates = new List<Type>();
 
-                var osName = PlatformApis.GetOSName();
-                if (osName.Equals("alpine", StringComparison.OrdinalIgnoreCase))
+                if (PlatformApis.IsAlpine())
                 {
                     delegates.Add(typeof(NativeMethods.NativeMethods_Alpine));
                 }
